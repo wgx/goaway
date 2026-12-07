@@ -149,7 +149,7 @@ This chunk requires access to the consuming applications' repositories. Do not f
 - [x] Identify existing security logic.
 - [x] Identify appropriate HTTP integration points.
 - [x] Identify appropriate Gemini integration points.
-- [ ] Configure trusted client-IP resolution.
+- [x] Configure trusted client-IP resolution.
 - [x] Migrate existing exploit rules without losing protection.
 - [x] Integrate GoAway into Gemlogger.
 - [x] Integrate GoAway into Gemstash.
@@ -166,4 +166,6 @@ If the consuming repositories are unavailable, leave Chunk 12 unchecked and prov
 - The default uses bounded opportunistic cleanup. Optional background cleanup only sweeps in-memory tables. Its test traps standard outbound HTTP and DNS activity, and a source audit verified that the production code opens no sockets or sends requests.
 - The complete suite, repeated tests, benchmarks, race detector, gofmt and go vet passed on Windows amd64. The race run used a checksum-verified temporary LLVM-MinGW compiler. A Linux amd64 build passed with cgo disabled.
 - GoAway uses the MIT licence. The first public module version is v0.1.0.
-- Consumer integration and staging are tracked in the consuming repositories.
+- Both consumers use v0.1.0. Staging verified that public requests traverse the
+  trusted proxy and private peers cannot reach the application listeners.
+  Production smoke checks passed for both consumers after deployment.
