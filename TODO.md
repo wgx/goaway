@@ -163,12 +163,16 @@ If the consuming repositories are unavailable, leave Chunk 12 unchecked and prov
 - [x] Review both consumers, GoAway tracking and Gemlogger's retained log.
 - [x] Stage 1. Exercise GET and HEAD exclusions, successful crawling, missing scans and exploit detection.
 - [x] Stage 2 library. Verify malformed-request defaults, rolling window, shared limits, trusted IPs and expiry.
-- [ ] Stage 2. Add bounded malformed-request tracking and Gemini parser integration.
-- [ ] Stage 3. Record triggering protocols in GoAway events and Gemlogger logs.
+- [x] Stage 2. Enable the policy in Gemlogger and verify the Gemini burst and rejection behavior.
+- [x] Stage 3. Serialize the triggering protocol in Gemlogger security logs.
 - [x] Stage 3 library. Verify HTTP, Gemini, shared exploit tracking and unknown protocol.
-- [ ] Stage 4. Export retained records by time range and configure bounded capacity.
-- [ ] Stage 5. Document changes and run full and race suites.
-- [ ] Publish the GoAway dependency and verify Gemlogger with the released module.
+- [x] Stage 4. Export retained records by time range, report coverage and configure bounded capacity.
+- [x] Stage 5. Document changes and run full suites, race suites and vet in GoAway and Gemlogger.
+- [x] Verify HTTP 403/429, Gemini 44 and connection closure, event callbacks and idle operation with background cleanup off.
+- [x] Publish the GoAway dependency and verify Gemlogger with the released module.
+- [x] Verify all Gemstash source packages against v0.2.0 using a temporary module file.
+
+The old 4 MiB per-segment cap could lose part of a busy day. Gemlogger now defaults to 16 MiB per segment and reports when the requested start predates available records. Live peak-day volume still needs to be measured after rollout.
 
 ## Decisions and outstanding work
 

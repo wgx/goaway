@@ -8,6 +8,13 @@ import (
 )
 
 func TestCrawlerTrafficDoesNotMaskScans(t *testing.T) {
+	excluded := []string{
+		"/robots.txt", "/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml",
+		"/favicon.ico", "/favicon.png", "/favicon.svg", "/favicon.txt",
+		"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png",
+		"/apple-touch-icon-120x120.png", "/apple-touch-icon-180x180-precomposed.png",
+		"/manifest.json", "/manifest.webmanifest", "/site.webmanifest",
+	}
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		t.Run(method, func(t *testing.T) {
 			g, _ := newClockGuard(t, nil)
@@ -25,11 +32,8 @@ func TestCrawlerTrafficDoesNotMaskScans(t *testing.T) {
 				}
 			}
 			for range 2 {
-				for path := range pathExclusions(DefaultConfig()) {
+				for _, path := range excluded {
 					request(path, 404)
-				}
-				for size := 100; size < 103; size++ {
-					request(fmt.Sprintf("/apple-touch-icon-%dx%d.png", size, size), 404)
 				}
 			}
 			for i := range 30 {
