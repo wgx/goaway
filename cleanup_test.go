@@ -32,7 +32,7 @@ func TestMemoryLimits(t *testing.T) {
 		t.Fatal("wrong state sizes")
 	}
 	for _, element := range g.tracking.entries {
-		for path := range element.Value.(*timedEntry[trackKey, map[pathKey]time.Time]).value {
+		for path := range element.Value.(*timedEntry[trackKey, trackingRecord]).value.paths {
 			if len(path.path) > g.cfg.Limits.PathBytes {
 				t.Fatal("unbounded path")
 			}

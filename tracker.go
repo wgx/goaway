@@ -11,7 +11,13 @@ import (
 type trackKey struct {
 	ip       netip.Addr
 	protocol Protocol
-	exploit  bool
+	reason   Reason
+}
+
+type trackingRecord struct {
+	paths map[pathKey]time.Time
+	// Only malformed tracking uses occurrences. Entries are ordered by expiry.
+	occurrences []time.Time
 }
 
 type pathKey struct {
@@ -57,7 +63,8 @@ func pathExclusions(cfg Config) map[string]struct{} {
 // trackLocked returns the current distinct count and whether capacity allowed
 // the observation. The caller consumes the threshold and clears tracking.
 func (g *Guard) trackLocked(key trackKey, path pathKey, now time.Time, policy Policy) (int, bool) {
-	paths, found := g.tracking.get(key, now)
+	record, found := g.tracking.get(key, now)
+	paths := record.paths
 	if !found {
 		if len(g.tracking.entries) >= g.cfg.Limits.TrackedClients {
 			g.tracking.sweep(now, 16)
@@ -78,6 +85,6 @@ func (g *Guard) trackLocked(key trackKey, path pathKey, now time.Time, policy Po
 	}
 	deadline := now.Add(policy.Window)
 	paths[path] = deadline
-	g.tracking.set(key, paths, deadline, now, g.cfg.Limits.TrackedClients)
+	g.tracking.set(key, trackingRecord{paths: paths}, deadline, now, g.cfg.Limits.TrackedClients)
 	return len(paths), true
 }

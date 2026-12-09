@@ -6,7 +6,7 @@ func (d Decision) GeminiResponse() (status int, retrySeconds int64, closeConnect
 	switch d.Reason {
 	case MissingScan:
 		return 44, d.RetryAfter(), false
-	case StaticBlock, ExploitScan:
+	case StaticBlock, ExploitScan, MalformedRequest:
 		return 0, 0, true
 	case ExploitRequest:
 		return 59, 0, false

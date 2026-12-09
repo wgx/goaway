@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Protocol identifies the application protocol for missing-path accounting.
+// Protocol identifies the application protocol. Zero means unknown.
 type Protocol uint8
 
 const (
@@ -18,10 +18,11 @@ const (
 type Reason string
 
 const (
-	StaticBlock    Reason = "static_block"
-	MissingScan    Reason = "missing_scan"
-	ExploitRequest Reason = "exploit_request"
-	ExploitScan    Reason = "exploit_scan"
+	StaticBlock      Reason = "static_block"
+	MissingScan      Reason = "missing_scan"
+	ExploitRequest   Reason = "exploit_request"
+	ExploitScan      Reason = "exploit_scan"
+	MalformedRequest Reason = "malformed_request"
 )
 
 // Decision is the result of preflight or request evaluation.
@@ -65,8 +66,10 @@ const (
 type Event struct {
 	Kind          string
 	IP            netip.Addr
+	Protocol      Protocol
 	Reason        Reason
 	DistinctPaths int
+	Occurrences   int
 	Window        time.Duration
 	Duration      time.Duration
 	Offence       int
@@ -81,7 +84,7 @@ type Guard struct {
 	bans             expiryTable[netip.Addr, Reason]
 	offences         expiryTable[offenceKey, int]
 	exclusions       map[string]struct{}
-	tracking         expiryTable[trackKey, map[pathKey]time.Time]
+	tracking         expiryTable[trackKey, trackingRecord]
 	clockSet         bool
 	blocked, trusted []netip.Prefix
 	cfg              Config

@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.0
+
+- Add opt-in rolling detection of malformed request lines from verified clients.
+- Record the protocol of the request that creates a ban, including scans shared across HTTP and Gemini.
+
 ## v0.1.0
 
 - Add HTTP middleware and a protocol-independent API for Gemini.

@@ -11,10 +11,11 @@ type offenceKey struct {
 }
 
 type trigger struct {
-	key    trackKey
-	reason Reason
-	policy Policy
-	count  int
+	key      trackKey
+	protocol Protocol
+	reason   Reason
+	policy   Policy
+	count    int
 }
 
 func (g *Guard) banDurationLocked(now time.Time, hit trigger) (time.Duration, int) {
@@ -34,15 +35,25 @@ func (g *Guard) banLocked(now time.Time, hit trigger, minimum time.Duration) (De
 	key := offenceKey{ip: hit.key.ip, reason: hit.reason}
 	retained := g.offences.set(key, offence, until.Add(hit.policy.OffenceRetention), now, g.cfg.Limits.Offences)
 	g.tracking.remove(hit.key)
-	if hit.reason == ExploitScan {
-		g.counters.exploitBans.Add(1)
-	} else {
-		g.counters.missingBans.Add(1)
-	}
-	return Decision{Reason: hit.reason, Remaining: duration}, Event{
+	event := Event{
 		Kind: "ban_created", IP: hit.key.ip, Reason: hit.reason,
-		DistinctPaths: hit.count, Window: hit.policy.Window, Duration: duration, Offence: offence,
-	}, !retained
+		Window: hit.policy.Window, Duration: duration, Offence: offence,
+	}
+	if validProtocol(hit.protocol) {
+		event.Protocol = hit.protocol
+	}
+	switch hit.reason {
+	case ExploitScan:
+		g.counters.exploitBans.Add(1)
+		event.DistinctPaths = hit.count
+	case MissingScan:
+		g.counters.missingBans.Add(1)
+		event.DistinctPaths = hit.count
+	case MalformedRequest:
+		g.counters.malformedBans.Add(1)
+		event.Occurrences = hit.count
+	}
+	return Decision{Reason: hit.reason, Remaining: duration}, event, !retained
 }
 
 func (g *Guard) activeBanLocked(ip netip.Addr, now time.Time) Decision {
@@ -80,12 +91,12 @@ func (g *Guard) CheckIP(ip netip.Addr) Decision {
 }
 
 func (g *Guard) missingLocked(req Request, path pathKey, now time.Time) (trigger, bool) {
-	key := trackKey{ip: req.IP, protocol: req.Protocol}
+	key := trackKey{ip: req.IP, protocol: req.Protocol, reason: MissingScan}
 	count, stored := g.trackLocked(key, path, now, g.cfg.NotFound)
 	if count < g.cfg.NotFound.Threshold {
 		return trigger{}, !stored
 	}
-	return trigger{key: key, reason: MissingScan, policy: g.cfg.NotFound, count: count}, !stored
+	return trigger{key: key, protocol: req.Protocol, reason: MissingScan, policy: g.cfg.NotFound, count: count}, !stored
 }
 
 // ObserveMissing records a missing response after Evaluate allowed a request.

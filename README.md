@@ -9,7 +9,7 @@ GoAway is a standard-library-only Go library that rejects recognised malicious p
 GoAway requires Go 1.26 or later. Add the module to your application:
 
 ```sh
-go get github.com/wgx/goaway@v0.1.0
+go get github.com/wgx/goaway@v0.2.0
 ```
 
 For development with adjacent local checkouts, create a temporary Go workspace that includes both modules. For access to a private repository, set `GOPRIVATE=github.com/wgx/goaway` in the build environment and configure Git authentication separately. Keep credentials out of module files, build logs and container images.
@@ -30,7 +30,7 @@ server := &http.Server{Addr: ":8080", Handler: guard.Middleware(existingHandler)
 err = server.ListenAndServe()
 ```
 
-Static blocks, recognised malicious paths and exploit bans return an empty HTTP 403. Active missing-path bans return an empty HTTP 429 with `Retry-After` rounded up to the next whole second. The request that creates a missing-path ban keeps its HTTP 404.
+Static blocks, recognised malicious paths, exploit bans and malformed-request bans return an empty HTTP 403. Active missing-path bans return an empty HTTP 429 with `Retry-After` rounded up to the next whole second. The request that creates a missing-path ban keeps its HTTP 404.
 
 ## Gemini
 
@@ -52,7 +52,18 @@ default:
 }
 ```
 
-Status 51 counts as a missing resource. Call `CheckIP` before TLS when the listener has already obtained a trusted address. Close immediately on a static block or active exploit ban. A general ban needs a TLS connection to send status 44. Use `ObserveExploit` for an attempt confirmed by application-specific rules, after `Evaluate` has allowed the request.
+Status 51 counts as a missing resource. Call `CheckIP` before TLS when the listener has already obtained a trusted address. Close immediately on a static block or an active exploit or malformed-request ban. A missing-path ban needs a TLS connection to send status 44. Use `ObserveExploit` for an attempt confirmed by application-specific rules, after `Evaluate` has allowed the request.
+
+### Malformed request lines
+
+Malformed-request detection is off by default. To enable it, pass an optional policy when constructing the shared guard.
+
+```go
+policy := goaway.DefaultMalformedPolicy()
+cfg.Malformed = &policy
+```
+
+The opt-in defaults are 10 failures within a rolling 10-second window and a 10-minute ban. After resolving the verified peer address, call `guard.ObserveMalformed(clientIP, goaway.Gemini)` for a request line rejected by the parser. Keep the response for the triggering request. Transport and TLS errors, proxy refusals, and failure statuses generated while handling a valid request should not be observed. The policy counts occurrences per IP across protocols, retains at most the configured threshold of expiry times (configurable up to 1,024), and uses the existing tracking limit. It stores no request contents.
 
 ## Defaults and overrides
 
@@ -63,7 +74,7 @@ Status 51 counts as a missing resource. Call `CheckIP` before TLS when the liste
 | Ban durations | 10 minutes, 1 hour, 24 hours | 24 hours, 7 days, 30 days |
 | Offence retention after ban expiry | 30 days | 30 days |
 
-HTTP and Gemini keep separate missing-path windows. Malicious-path observations and all active bans are shared across protocols within a guard. Offence histories are tracked separately for the two policies. Escalation saturates at the final configured duration. `CountExploitsAsMissing` optionally counts a recognised path in the applicable missing-path window, subject to the exclusions. When both policies trigger, GoAway records one exploit ban with the longer applicable duration.
+HTTP and Gemini keep separate missing-path windows. Malicious-path observations and all active bans are shared across protocols within a guard. Offence histories are tracked separately by ban reason. Escalation saturates at the final configured duration. `CountExploitsAsMissing` optionally counts a recognised path in the applicable missing-path window, subject to the exclusions. When both path policies trigger, GoAway records one exploit ban with the longer applicable duration.
 
 ```go
 cfg := goaway.DefaultConfig()
@@ -106,7 +117,7 @@ The default HTTP resolver uses `RemoteAddr`. Behind an isolated trusted proxy, a
 
 ### Logging and statistics
 
-Set `Config.Log` to consume structured events. Ban creation reports the client IP, policy and offence level. Invalid-address and capacity diagnostics are each limited to one per minute per guard. The callback runs outside the state lock and may be called concurrently. Events omit request paths and queries. `guard.Stats()` reports live counts and cumulative decisions, including repeated rejections from existing bans. `CheckIP` is a preflight query and does not count an evaluated request.
+Set `Config.Log` to consume structured events. Ban creation reports the client IP, policy, offence level and triggering `Event.Protocol` (`HTTP`, `Gemini`, or zero when unavailable). If a Gemini request completes an exploit scan that began over HTTP, the event reports `Gemini`. A malformed-request ban reports `Occurrences` and leaves `DistinctPaths` at zero. Invalid-address and capacity diagnostics are each limited to one per minute per guard. The callback runs outside the state lock and may be called concurrently. Events omit request paths and queries. `guard.Stats()` reports live counts and cumulative decisions, including `MalformedObservations` and `MalformedBans`. `CheckIP` is a preflight query and does not count an evaluated request.
 
 ### Memory and cleanup
 

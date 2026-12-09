@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Policy configures one distinct-path detection and ban escalation policy.
+// Policy configures detection and ban escalation.
 type Policy struct {
 	Disabled         bool
 	Threshold        int
@@ -30,10 +30,12 @@ type Limits struct {
 
 // Config configures a Guard. Start with DefaultConfig and override fields as needed.
 type Config struct {
-	BlockedCIDRs             []string
-	TrustedCIDRs             []string
-	NotFound                 Policy
-	Exploits                 Policy
+	BlockedCIDRs []string
+	TrustedCIDRs []string
+	NotFound     Policy
+	Exploits     Policy
+	// Malformed enables occurrence-based malformed-request detection when non-nil.
+	Malformed                *Policy
 	AdditionalExcludedPaths  []string
 	ReplaceDefaultExclusions bool
 	AdditionalExploitRules   []string
@@ -48,6 +50,14 @@ type Config struct {
 	// CleanupInterval enables optional background cleanup. Zero uses only
 	// opportunistic cleanup.
 	CleanupInterval time.Duration
+}
+
+const maxMalformedThreshold = 1024
+
+// DefaultMalformedPolicy returns the recommended opt-in malformed-request policy.
+func DefaultMalformedPolicy() Policy {
+	return Policy{Threshold: 10, Window: 10 * time.Second,
+		BanDurations: []time.Duration{10 * time.Minute}, OffenceRetention: 30 * 24 * time.Hour}
 }
 
 // DefaultConfig returns an independent copy of the default configuration.
@@ -96,6 +106,14 @@ func prepareConfig(cfg Config) (Config, error) {
 	}
 	cfg.NotFound.BanDurations = slices.Clone(cfg.NotFound.BanDurations)
 	cfg.Exploits.BanDurations = slices.Clone(cfg.Exploits.BanDurations)
+	if cfg.Malformed != nil {
+		policy := *cfg.Malformed
+		if err := validatePolicy("malformed-request", policy, maxMalformedThreshold); err != nil {
+			return Config{}, err
+		}
+		policy.BanDurations = slices.Clone(policy.BanDurations)
+		cfg.Malformed = &policy
+	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}

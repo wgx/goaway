@@ -8,27 +8,31 @@ import (
 
 // Stats is a snapshot of cumulative counters and current live record counts.
 type Stats struct {
-	EvaluatedRequests    uint64
-	StaticRejections     uint64
-	DynamicRejections    uint64
-	ExploitRejections    uint64
-	MissingBans          uint64
-	ExploitBans          uint64
-	ExcludedObservations uint64
-	CapacityExhaustions  uint64
-	ActiveBans           int
-	TrackedClients       int
+	EvaluatedRequests     uint64
+	StaticRejections      uint64
+	DynamicRejections     uint64
+	ExploitRejections     uint64
+	MissingBans           uint64
+	ExploitBans           uint64
+	MalformedBans         uint64
+	MalformedObservations uint64
+	ExcludedObservations  uint64
+	CapacityExhaustions   uint64
+	ActiveBans            int
+	TrackedClients        int
 }
 
 type counters struct {
-	evaluated   atomic.Uint64
-	static      atomic.Uint64
-	dynamic     atomic.Uint64
-	exploit     atomic.Uint64
-	missingBans atomic.Uint64
-	exploitBans atomic.Uint64
-	excluded    atomic.Uint64
-	capacity    atomic.Uint64
+	evaluated             atomic.Uint64
+	static                atomic.Uint64
+	dynamic               atomic.Uint64
+	exploit               atomic.Uint64
+	missingBans           atomic.Uint64
+	exploitBans           atomic.Uint64
+	malformedBans         atomic.Uint64
+	malformedObservations atomic.Uint64
+	excluded              atomic.Uint64
+	capacity              atomic.Uint64
 }
 
 // Stats returns a concurrency-safe snapshot. Counters may change while the
@@ -45,22 +49,24 @@ func (g *Guard) Stats() Stats {
 	}
 	clients := make(map[netip.Addr]struct{})
 	for elem := g.tracking.queue.Front(); elem != nil; elem = elem.Next() {
-		entry := elem.Value.(*timedEntry[trackKey, map[pathKey]time.Time])
+		entry := elem.Value.(*timedEntry[trackKey, trackingRecord])
 		if now.Before(entry.deadline) {
 			clients[entry.key.ip] = struct{}{}
 		}
 	}
 	g.mu.Unlock()
 	return Stats{
-		EvaluatedRequests:    g.counters.evaluated.Load(),
-		StaticRejections:     g.counters.static.Load(),
-		DynamicRejections:    g.counters.dynamic.Load(),
-		ExploitRejections:    g.counters.exploit.Load(),
-		MissingBans:          g.counters.missingBans.Load(),
-		ExploitBans:          g.counters.exploitBans.Load(),
-		ExcludedObservations: g.counters.excluded.Load(),
-		CapacityExhaustions:  g.counters.capacity.Load(),
-		ActiveBans:           active, TrackedClients: len(clients),
+		EvaluatedRequests:     g.counters.evaluated.Load(),
+		StaticRejections:      g.counters.static.Load(),
+		DynamicRejections:     g.counters.dynamic.Load(),
+		ExploitRejections:     g.counters.exploit.Load(),
+		MissingBans:           g.counters.missingBans.Load(),
+		ExploitBans:           g.counters.exploitBans.Load(),
+		MalformedBans:         g.counters.malformedBans.Load(),
+		MalformedObservations: g.counters.malformedObservations.Load(),
+		ExcludedObservations:  g.counters.excluded.Load(),
+		CapacityExhaustions:   g.counters.capacity.Load(),
+		ActiveBans:            active, TrackedClients: len(clients),
 	}
 }
 
@@ -68,7 +74,7 @@ func (g *Guard) countRejection(decision Decision) {
 	switch decision.Reason {
 	case StaticBlock:
 		g.counters.static.Add(1)
-	case MissingScan, ExploitScan:
+	case MissingScan, ExploitScan, MalformedRequest:
 		g.counters.dynamic.Add(1)
 	case ExploitRequest:
 		g.counters.exploit.Add(1)

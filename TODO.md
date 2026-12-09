@@ -158,14 +158,25 @@ This chunk requires access to the consuming applications' repositories. Do not f
 
 If the consuming repositories are unavailable, leave Chunk 12 unchecked and provide integration instructions instead. This must not prevent completion of the standalone library.
 
-## Decisions and outstanding work
+## Crawler regression, malformed Gemini requests and Gemlogger export
 
+- [x] Review both consumers, GoAway tracking and Gemlogger's retained log.
+- [x] Stage 1. Exercise GET and HEAD exclusions, successful crawling, missing scans and exploit detection.
+- [x] Stage 2 library. Verify malformed-request defaults, rolling window, shared limits, trusted IPs and expiry.
+- [ ] Stage 2. Add bounded malformed-request tracking and Gemini parser integration.
+- [ ] Stage 3. Record triggering protocols in GoAway events and Gemlogger logs.
+- [x] Stage 3 library. Verify HTTP, Gemini, shared exploit tracking and unknown protocol.
+- [ ] Stage 4. Export retained records by time range and configure bounded capacity.
+- [ ] Stage 5. Document changes and run full and race suites.
+- [ ] Publish the GoAway dependency and verify Gemlogger with the released module.
+
+## Decisions and outstanding work
 
 - GoAway requires Go 1.26. The inspected Gemlogger module declares Go 1.26.0 and Gemstash declares Go 1.27.4.
 - Absolute wall-clock deadlines and lazy expiry are authoritative. Observed time cannot move backwards within a guard. The README describes the trade-off during clock corrections and temporary guest-clock inaccuracy.
 - The default uses bounded opportunistic cleanup. Optional background cleanup only sweeps in-memory tables. Its test traps standard outbound HTTP and DNS activity, and a source audit verified that the production code opens no sockets or sends requests.
 - The complete suite, repeated tests, benchmarks, race detector, gofmt and go vet passed on Windows amd64. The race run used a checksum-verified temporary LLVM-MinGW compiler. A Linux amd64 build passed with cgo disabled.
 - GoAway uses the MIT licence. The first public module version is v0.1.0.
-- Both consumers use v0.1.0. Staging verified that public requests traverse the
+- Both consumers initially integrated v0.1.0. Staging verified that public requests traverse the
   trusted proxy and private peers cannot reach the application listeners.
   Production smoke checks passed for both consumers after deployment.
